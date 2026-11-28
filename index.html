@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PayMind: Payment Method Spending Game</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--tx:#1d2433;--mu:#6b7280;--ac:#4f46e5;--bd:#dfe3ec}
+@media(prefers-color-scheme:dark){:root{--bg:#12141c;--card:#1c202c;--tx:#e8eaf2;--mu:#9aa3b5;--bd:#2d3342}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:22px;margin-top:16px}
+h1{margin:0}h2{margin:.2em 0}.mu{color:var(--mu);font-size:14px}
+button,select{font:inherit;color:inherit}
+.opt,.go{display:block;width:100%;text-align:left;margin-top:10px;padding:12px 14px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);cursor:pointer}
+.opt:hover{border-color:var(--ac)}
+.go{background:var(--ac);color:#fff;text-align:center;border:0;font-weight:600}
+select{width:100%;padding:10px;margin:4px 0 14px;border-radius:8px;border:1px solid var(--bd);background:var(--bg)}
+.trk{height:10px;background:var(--bd);border-radius:6px;overflow:hidden}.fil{height:100%;background:var(--ac)}
+.row{margin:10px 0}.row b{float:right}
+.sm{display:inline-block;width:auto;margin:6px 6px 0 0;padding:8px 12px;text-align:center}
+</style></head><body><main>
+<h1>PayMind</h1><div class="mu">How does the way you pay change the way you spend? (SEU332 research game)</div>
+
+<section id="intro" class="card"><h2>Welcome</h2>
+<p>We are conducting an academic research project for <b>SEU332: Behavioural Economics</b> on how payment methods (physical cash, e-wallets and Buy Now Pay Later) influence consumer spending among Malaysians.</p>
+<p>Participation is voluntary and anonymous. No personally identifying information is collected, and answers are used for academic purposes only. There are no right or wrong answers. It takes about 5 minutes.</p>
+<p><b>This survey is for Malaysian residents aged 18 and above.</b> By continuing, you confirm that you meet this requirement and agree to take part.</p>
+<button class="go" onclick="start()">Start →</button></section>
+
+<section id="quiz" class="card" hidden>
+<div class="mu" id="pg"></div><div class="trk"><div class="fil" id="bar"></div></div>
+<p class="mu" id="dim" style="margin-bottom:0"></p><h2 id="t"></h2><p id="d"></p><div id="o"></div></section>
+
+<section id="rep" class="card" hidden><h2>Your Spending Behaviour Report</h2>
+<p class="mu">Average willingness to buy (1 = very unlikely, 5 = very likely)</p><div id="wb"></div>
+<p class="mu">Pain-of-paying index (1–5, higher = cash hurts more than an e-wallet)</p><div id="pb"></div>
+<p class="mu">Budgeting discipline (0–100)</p><div id="bb"></div>
+<h2 id="ar"></h2><p id="tp"></p><p class="mu" id="st"></p>
+<button class="go sm" onclick="csv()">📥 Download my CSV</button><button class="go sm" onclick="cp()">📋 Copy summary</button></section>
+</main>
+<script>
+// PASTE your Google Apps Script Web App URL between the quotes below:
+const SHEET_URL="";
+
+const L5=["Very unlikely","Unlikely","Neutral","Likely","Very likely"];
+const AG=["Strongly disagree","Disagree","Neutral","Agree","Strongly agree"];
+const M={cash:"physical cash",ew:"an e-wallet (e.g. Touch 'n Go eWallet)",bnpl:"BNPL (e.g. SPayLater or Atome), paying in instalments where applicable"};
+const SC=[["🛒 Grocery shopping","Imagine you are buying groceries and household essentials at a supermarket. Your total bill comes to RM80.","RM80"],
+["🍽️ Dining and leisure","You are planning a family meal or gathering at a restaurant. The total bill comes to RM150.","RM150"],
+["👕 Fashion and personal shopping","You come across a clothing item or pair of shoes that you really like, costing RM180.","RM180"],
+["📱 Technology and gadgets","You find a smartphone that you have been interested in buying, costing RM1,200.","RM1,200"],
+["🧺 Household appliances","Your household needs a new washing machine costing RM1,800.","RM1,800"]];
+const c=(id,d,o)=>({id,t:"",d,o,num:0}),l=(id,d)=>({id,t:"",d,o:AG,num:1});
+const SEC=[
+{n:"Section A: Respondent Demographics",ins:"Please select the answer that best describes you.",qs:[
+c("age","What is your age group?",["18–24 years old","25–34 years old","35–44 years old","45–54 years old","55–64 years old","65 years old and above"]),
+c("occupation","What is your current occupation?",["Student","Government employee","Private-sector employee","Self-employed / Business owner","Freelancer / Gig worker","Homemaker","Retired","Unemployed / Currently seeking employment","Others"]),
+c("income","What is your estimated monthly personal income? (salary, business income, freelance earnings, pension and other personal sources)",["No personal income","Below RM1,500","RM1,500–RM2,999","RM3,000–RM4,999","RM5,000–RM6,999","RM7,000–RM9,999","RM10,000 and above","Prefer not to say"])]},
+{n:"Section B: Payment Method Preferences",ins:"Please select the answer that best represents your payment habits.",qs:[
+c("main_pay","Which payment method do you use most frequently when making purchases?",["Physical cash","E-wallet (e.g. Touch 'n Go eWallet, GrabPay, MAE)","Debit card","Credit card","Online banking / Bank transfer","Buy Now Pay Later (e.g. SPayLater, Atome)","Others"]),
+c("ew_freq","How frequently do you use e-wallets for your purchases?",["Never","Rarely (a few times a month or less)","Sometimes (1–3 times a week)","Often (4–6 times a week)","Very often (every day or almost every day)"]),
+c("bnpl_use","Have you ever used Buy Now Pay Later (BNPL) services such as SPayLater or Atome?",["Yes, frequently","Yes, occasionally","Yes, but only once or twice","Never, but interested in trying","Never and not interested"])]},
+{n:"Section C: Spending Willingness",ins:"These questions describe purchasing situations that consumers meet in daily life. For each one, assume that all three payment methods are accepted and available to you, and that you have enough money to pay. Consider each purchase independently and answer based on your willingness to make the purchase.",qs:[]},
+{n:"Section D: Pain of Paying",ins:"Please indicate how much you agree or disagree with the following statements based on your personal spending experiences.",qs:[
+l("D1","I feel more reluctant to spend money when I physically hand over cash compared to making a cashless payment."),
+l("D2","Paying through an e-wallet feels less painful than paying using physical cash."),
+l("D3","I am more aware of how much money I am spending when using physical cash compared to an e-wallet."),
+l("D4","When I make payments using an e-wallet, I sometimes overlook the amount spent because the transaction feels effortless."),
+l("D5","I feel less concerned about spending money when I use an e-wallet compared to when I use physical cash.")]},
+{n:"Section E: Budgeting Behaviour",ins:"Please indicate how much you agree or disagree with the following statements based on your personal budgeting and spending habits.",qs:[
+l("E1","I usually set a spending budget before making purchases."),
+l("E2","I regularly monitor my remaining balance or transaction history to ensure that I do not exceed my spending budget."),
+l("E3","I sometimes make unplanned purchases when using an e-wallet because making payments is quick and convenient."),
+l("E4","I find it difficult to resist purchasing items that I want, even when they are not included in my budget."),
+l("E5","I tend to spend more than I originally planned when using cashless payment methods (e-wallets or BNPL).")]}];
+const ATT=l("ATT","Attention check: to show you are reading carefully, please select \"Disagree\" for this statement.");
+
+const $=id=>document.getElementById(id);
+const show=s=>["intro","quiz","rep"].forEach(x=>$(x).hidden=x!==s);
+const sh=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
+let F=[],i=0,A={},R={},seen={};
+
+function start(){
+ const C=[];SC.forEach(([t,d,p],k)=>sh(["cash","ew","bnpl"]).forEach(m=>C.push({id:`S${k+1}_${m}`,t,d:`${d} If you pay ${p} using ${M[m]}, how likely are you to proceed with the purchase?`,o:L5,num:1})));
+ const E=sh(SEC[4].qs);E.splice(2+Math.floor(Math.random()*3),0,ATT);
+ F=[];[SEC[0].qs,SEC[1].qs,C,sh(SEC[3].qs),E].forEach((qs,k)=>qs.forEach((q,j)=>F.push({...q,sec:k,first:j==0})));
+ i=0;A={};seen={};show("quiz");draw()}
+
+function draw(){
+ const q=F[i];$("bar").style.width=i/F.length*100+"%";$("o").innerHTML="";
+ if(q.first&&!seen[q.sec]){seen[q.sec]=1;$("pg").textContent="";$("dim").textContent="";$("t").textContent=SEC[q.sec].n;$("d").textContent=SEC[q.sec].ins;
+  const b=document.createElement("button");b.className="go";b.textContent="Continue →";b.onclick=draw;$("o").appendChild(b);return}
+ $("pg").textContent=`Question ${i+1} of ${F.length}`;$("dim").textContent=SEC[q.sec].n;$("t").textContent=q.t;$("d").textContent=q.d;
+ q.o.forEach((x,k)=>{const b=document.createElement("button");b.className="opt";b.textContent=(q.num?(k+1)+" – ":"ABCDEFGHI"[k]+". ")+x;
+  b.onclick=()=>{A[q.id]=q.num?k+1:x;if(++i<F.length)draw();else finish()};$("o").appendChild(b)})}
+
+const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
+const bar=(l,v,max)=>`<div class="row">${l}<b>${v.toFixed(max==100?0:1)}</b><div class="trk"><div class="fil" style="width:${v/max*100}%"></div></div></div>`;
+function finish(){
+ const w=m=>mean([1,2,3,4,5].map(k=>A[`S${k}_${m}`])),wc=w("cash"),we=w("ew"),wb=w("bnpl");
+ const pain=mean(["D1","D2","D3","D4","D5"].map(k=>A[k]));
+ const bud=(mean([A.E1,A.E2,6-A.E3,6-A.E4,6-A.E5])-1)/4*100,ge=we-wc,gb=wb-wc,g=Math.max(ge,gb);
+ let ar,tp;
+ if(g>=.75){ar=gb>ge?"The Instalment Optimist":"The Frictionless Spender";tp="You were clearly more willing to buy when you did not hand over cash. Try a 24-hour wait rule and check your balance before paying digitally."}
+ else if(g>=.25){ar="The Mild Digital Leaner";tp="Digital payment nudges your willingness up a little. Watch small e-wallet purchases that add up."}
+ else{ar="The Payment-Neutral Planner";tp="Your willingness hardly changes with payment method. You treat money as money."}
+ if(bud<50)tp+=" Your budgeting habits are weak, so set a monthly limit and review it weekly.";
+ R={timestamp:new Date().toISOString(),...A,attention_pass:A.ATT===2?1:0,
+ will_cash:+wc.toFixed(2),will_ewallet:+we.toFixed(2),will_bnpl:+wb.toFixed(2),gap_ewallet_cash:+ge.toFixed(2),gap_bnpl_cash:+gb.toFixed(2),
+ pain_index:+pain.toFixed(2),budget_discipline:+bud.toFixed(0),archetype:ar};
+ $("wb").innerHTML=bar("Cash",wc,5)+bar("E-wallet",we,5)+bar("BNPL",wb,5);
+ $("pb").innerHTML=bar("Pain index",pain,5);$("bb").innerHTML=bar("Budget discipline",bud,100);
+ $("ar").textContent=ar;$("tp").textContent=tp;show("rep");
+ if(!SHEET_URL){$("st").textContent="Demo mode: no Google Sheet connected, so nothing was saved.";return}
+ $("st").textContent="Saving your response…";
+ fetch(SHEET_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(R)})
+ .then(()=>$("st").textContent="✅ Response saved. Thank you!").catch(()=>$("st").textContent="⚠️ Could not save. Please download your CSV.");
+}
+function csv(){const k=Object.keys(R),b=new Blob([k.join(",")+"\n"+k.map(x=>`"${R[x]}"`).join(",")],{type:"text/csv"});
+ const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="my_result.csv";a.click()}
+function cp(){navigator.clipboard.writeText(`PayMind: ${R.archetype}. Willingness cash ${R.will_cash}, e-wallet ${R.will_ewallet}, BNPL ${R.will_bnpl}. Budget discipline ${R.budget_discipline}/100.`)}
+</script></body></html>
